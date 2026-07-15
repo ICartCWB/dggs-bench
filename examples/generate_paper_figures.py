@@ -258,7 +258,15 @@ def fig_globe_angular_heatmap(df_exp1, grid_order, fig_dir):
         axes = [axes]
     axes_flat = np.array(axes).flatten()
 
-    norm = Normalize(vmin=0, vmax=35)
+    # Per-grid intrinsic-shape floor (1st percentile of angular deviation).
+    grid_floor = df_exp1.groupby('grid_name')['angular_deviation'].quantile(0.01)
+    excess_all = (
+        df_exp1['angular_deviation'] - df_exp1['grid_name'].map(grid_floor)
+    ).clip(lower=0)
+    # Robust shared upper bound so a single high-distortion grid (e.g. QTM)
+    # does not flatten the others.
+    vmax = float(np.ceil(excess_all.quantile(0.98)))
+    norm = Normalize(vmin=0, vmax=max(vmax, 1.0))
 
     lon_equator = np.linspace(-180, 180, 1000)
     lat_equator = np.zeros(1000)
@@ -276,9 +284,10 @@ def fig_globe_angular_heatmap(df_exp1, grid_order, fig_dir):
                 alpha=0.6, transform=ccrs.Geodetic(), zorder=10)
 
         gdf = df_exp1[df_exp1['grid_name'] == grid_name].copy()
+        excess = (gdf['angular_deviation'] - grid_floor[grid_name]).clip(lower=0)
         sc = ax.scatter(
             gdf['center_lon'], gdf['center_lat'],
-            c=gdf['angular_deviation'], cmap='RdYlBu_r', norm=norm,
+            c=excess, cmap='RdYlBu_r', norm=norm,
             s=1.5, alpha=0.6, transform=ccrs.PlateCarree(), zorder=5
         )
         ax.set_title(GRID_SHORT.get(grid_name, grid_name), fontsize=9, fontweight='bold', pad=2)
@@ -289,10 +298,10 @@ def fig_globe_angular_heatmap(df_exp1, grid_order, fig_dir):
     plt.subplots_adjust(hspace=0.3)
     cbar_ax = fig.add_axes([0.15, 0.05, 0.7, 0.03])
     cbar = fig.colorbar(sc, cax=cbar_ax, orientation='horizontal')
-    cbar.set_label('Angular Deviation (°)', fontsize=9)
+    cbar.set_label("Excess Angular Deviation above each grid's intrinsic floor (°)", fontsize=9)
     cbar.ax.tick_params(labelsize=8)
 
-    plt.suptitle('Geometric Distortion — Angular Deviation', fontsize=12, fontweight='bold', y=0.98)
+    plt.suptitle('Geometric Distortion — Map-Induced Angular Shear', fontsize=12, fontweight='bold', y=0.98)
     save_figure(fig, fig_dir, 'globe_angular_distortion')
 
 

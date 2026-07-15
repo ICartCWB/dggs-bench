@@ -139,7 +139,7 @@ Orthographic projections showing the spatial distribution of normalized area (ra
 
 ### Globe Angular Distortion
 
-Orthographic projections showing angular deviation — the standard deviation of interior vertex angles within each cell. Higher values indicate greater shape deformation across the globe.
+Orthographic projections showing **excess angular deviation** above each grid's intrinsic geometric floor (1st percentile of angular deviation within each grid). This removes per-grid baseline irregularity — for example, A5 pentagons intrinsically deviate ~35° from a regular hexagon everywhere, which would otherwise saturate the colormap and hide spatial variation. The excess view reveals the *location-dependent* map-induced angular shear pattern for each grid. Higher values indicate greater shape deformation at a specific location relative to that grid's typical cell.
 
 ![Globe Angular Distortion](figures/globe_angular_distortion.png)
 
