@@ -3,10 +3,9 @@ import random
 import numpy as np
 import pandas as pd
 import geopandas as gpd
-import warnings
 from pyproj import Geod
 from typing import List, Tuple
-import antimeridian
+from shapely.geometry import Polygon
 from shapely.geometry.polygon import orient
 from shapely import segmentize
 from ..grids.base import BaseGrid
@@ -21,13 +20,64 @@ class GeometricDistortionExperiment:
     coverage. This method is deterministic — the same N always produces the 
     same point positions, making the experiment inherently reproducible.
     The --seed parameter only controls the shuffle order of those points.
+
+    Boundary measurement policy:
+      - Parallel-edged planar grids (Geohash, XYZ Tiles, Web Mercator) are
+        densified in (lon, lat) via segmentize(0.005) so east-west edges
+        accurately trace parallels of latitude.
+      - rHEALPix uses native projected boundary densification
+        (cell.boundary(n=..., plane=False)) on the WGS84 ellipsoid.
+      - Geodesic-edged spherical DGGS (H3, S2, ISEA4H, ISEA3H, A5, QTM) are
+        passed directly to pyproj.Geod.geometry_area_perimeter(), which
+        resolves geodesics across the poles and antimeridian natively without
+        planar edge bowing or antimeridian polygon splitting.
     """
+
+    PARALLEL_EDGE_GRIDS = {
+        "Geohash",
+        "XYZ Tiles (WMTS / Slippy Map)",
+        "Web Mercator (EPSG:3857)",
+    }
+
     def __init__(self, grids: List[BaseGrid], samples: int = 10_000, seed: int = 42):
         self.grids = grids
         self.samples = samples
         self.seed = seed
         # WGS84 Geod for true area calculation
         self.geod = Geod(ellps="WGS84")
+        a, b = self.geod.a, self.geod.b
+        e = math.sqrt(1.0 - (b / a) ** 2)
+        self.a_earth_m2 = (
+            2.0 * math.pi * a**2
+            + math.pi * (b**2 / e) * math.log((1.0 + e) / (1.0 - e))
+        )
+
+    def _measurement_polygon(self, grid: BaseGrid, cell_id, raw_polygon: Polygon, lat: float) -> Polygon:
+        """Return the geodetically faithful polygon for pyproj.Geod area/perimeter."""
+        if grid.name in self.PARALLEL_EDGE_GRIDS:
+            # Edges follow parallels of latitude -> planar (lon, lat) densification is exact.
+            # Unwrap any antimeridian-straddling planar cell (e.g., 1000 m Web Mercator at +-180 deg)
+            # before segmentizing so edges do not span 360 degrees around the globe.
+            coords = list(raw_polygon.exterior.coords)
+            lons = [c[0] for c in coords]
+            if max(lons) - min(lons) > 180.0:
+                coords = [(lon + 360.0 if lon < 0.0 else lon, y) for lon, y in coords]
+                poly = Polygon(coords)
+            else:
+                poly = raw_polygon
+            return segmentize(orient(poly, sign=1.0), max_segment_length=0.005)
+
+        if "rHEALPix" in grid.name and hasattr(grid, "engine"):
+            # Native equal-area curved boundary (high resolution on circular polar-cap cells)
+            suid = tuple([cell_id[0]] + [int(x) for x in cell_id[1:]])
+            n_pts = 200 if abs(lat) > 89.5 else 30
+            boundary = grid.engine.cell(suid).boundary(n=n_pts, plane=False)
+            if boundary[0] != boundary[-1]:
+                boundary.append(boundary[0])
+            return Polygon(boundary)
+
+        # Geodesic-edged spherical DGGS: GeographicLib resolves +-180 deg and +-90 deg natively
+        return raw_polygon
 
     def _generate_fibonacci_sphere(self) -> List[Tuple[float, float]]:
         """Generates an evenly distributed set of lat/lon points on a sphere."""
@@ -83,54 +133,13 @@ class GeometricDistortionExperiment:
                 
                 if cell_id not in seen_cells:
                     raw_polygon = grid.get_cell_polygon(cell_id)
-                    
-                    try:
-                        # Pre-orient the polygon (Counter-Clockwise) before sending it to antimeridian.
-                        # This prevents CW-wound geometries (like rHEALPix) from being interpreted
-                        # as polygons that cover the entire Earth with a small hole, which causes
-                        # segmentize() to generate millions of vertices and trigger an OOM Kill.
-                        # Fix wrap-around issues safely.
-                        # We pre-orient to CCW (sign=1.0) because antimeridian treats CW as Earth-spanning holes.
-                        oriented_poly = orient(raw_polygon, sign=1.0)
-                        
-                        # Only apply antimeridian correction if the polygon actually has edges
-                        # crossing the 180° meridian. The antimeridian library can corrupt small
-                        # polygons that are near but not crossing the date line (dropping vertices
-                        # and shrinking measured area by up to 60%). Detect crossing by checking
-                        # for consecutive vertex pairs with longitude jumps > 180°.
-                        crosses_am = False
-                        ext_coords = list(oriented_poly.exterior.coords)
-                        for ci in range(len(ext_coords) - 1):
-                            if abs(ext_coords[ci][0] - ext_coords[ci + 1][0]) > 180:
-                                crosses_am = True
-                                break
-                        
-                        if crosses_am:
-                            with warnings.catch_warnings():
-                                warnings.simplefilter("ignore", category=UserWarning) 
-                                fixed_poly = antimeridian.fix_polygon(oriented_poly)
-                                
-                                # If a strictly polar geometry (e.g. North Pole) is passed CCW, antimeridian
-                                # misinterprets it as covering everything SOUTH of the pole. The bounds balloon
-                                # to (-180, -90, 180, 90). In this edge case, CW orientation correctly isolates the pole.
-                                if fixed_poly.bounds[1] == -90.0 and fixed_poly.bounds[3] == 90.0:
-                                    fixed_poly = antimeridian.fix_polygon(orient(raw_polygon, sign=-1.0))
-                                    
-                                    # If it STILL spans the Earth (unlikely), abort segmentization to avoid 40,000km perimeter explosion
-                                    if fixed_poly.bounds[1] == -90.0 and fixed_poly.bounds[3] == 90.0:
-                                        raise ValueError("Polarity unresolvable")
-                        else:
-                            fixed_poly = oriented_poly
-                        
-                        # Densify edges every ~500m (0.005 deg) to accurately trace parallels.
-                        polygon = segmentize(fixed_poly, max_segment_length=0.005)
-                    except Exception as e:
-                        # If correction unequivocally fails, DO NOT Euclidean segmentize an un-fixed dateline jump.
-                        polygon = raw_polygon
+                    polygon = self._measurement_polygon(grid, cell_id, raw_polygon, lat)
 
                     # geod geometry_area_perimeter returns (area, perimeter)
                     area, perimeter = self.geod.geometry_area_perimeter(polygon)
                     area = abs(area)
+                    if area > 0.5 * self.a_earth_m2:
+                        area = self.a_earth_m2 - area
                     perimeter = abs(perimeter)
                     
                     # 1. Compactness Calculations

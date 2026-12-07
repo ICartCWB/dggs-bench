@@ -65,15 +65,15 @@ Output is written to `data/processed/` (or `--output-dir`) as:
 |---|---|---|---|---|
 | `h3` | H3 (Uber) | Hexagon | No | Level 8 (~0.74 km²) |
 | `s2` | S2 Geometry (Google) | Square | No | Level 13 (~1.27 km²) |
-| `rhealpix` | rHEALPix | Square | **Yes** | Level 9 |
+| `rhealpix` | rHEALPix | Square | **Yes** | Level 9 (~0.22 km²) |
 | `isea3h` | ISEA3H (Aperture 3) | Hexagon | **Yes** | Level 16 (~1.18 km²) |
-| `isea4h` | ISEA4H (Aperture 4) | Hexagon | **Yes** | Level 12 (~3 km²) |
-| `a5` | A5 / Dodecahedron | Pentagon | No | Level 15 |
+| `isea4h` | ISEA4H (Aperture 4) | Hexagon | **Yes** | Level 12 (~3.04 km²) |
+| `a5` | A5 / Dodecahedron | Pentagon | **Yes** | Level 15 (~0.032 km²) |
 | `qtm` | QTM | Triangle | No | Level 15 |
-| `geohash` | Geohash | Rectangle | No | Level 6 (~1.2 × 0.6 km) |
+| `geohash` | Geohash | Rectangle | No | Level 6 (~0.48 km² global mean; ~1.2 × 0.6 km eq.) |
 | `mercator` | Web Mercator (EPSG:3857) | Square | No | 1000 m edge |
 | `utm` | UTM (EPSG:326xx) | Square | No | 1000 m edge |
-| `xyz` | XYZ Tiles / WMTS | Square | No | Zoom 13 |
+| `xyz` | XYZ Tiles / WMTS | Square | No | Zoom 13 (~7.57 km² global mean) |
 
 All resolutions are calibrated to approximately 1 km² nominal cell area at mid-latitudes, isolating grid geometry as the independent variable.
 

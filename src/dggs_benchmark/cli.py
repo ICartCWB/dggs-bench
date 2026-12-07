@@ -56,13 +56,13 @@ def _build_registry():
         "s2":       (S2Grid,       13),    # Mean cell ≈ 1.27 km²
         "mercator": (MercatorGrid, 1000),  # 1 km × 1 km squares in EPSG:3857
         "utm":      (UTMGrid,      1000),  # 1 km × 1 km squares per UTM zone
-        "a5":       (A5Grid,       15),    # Pentagon, approx 1 km²
+        "a5":       (A5Grid,       15),    # Pentagon, equal-area ≈ 0.032 km²
         "qtm":      (QTMGrid,      15),    # Triangle, approx 1 km²
         "isea3h":   (ISEA3HGrid,   16),    # Hexagon, approx 1.18 km²
-        "isea4h":   (ISEA4HGrid,   12),    # Hexagon (Ap4), approx 3 km²
-        "rhealpix": (RHEALPixGrid,  9),    # Equal-area squares
-        "xyz":      (XYZTileGrid,  13),    # Zoom 13 ≈ 4.8 km equatorial edge
-        "geohash":  (GeohashGrid,   6),    # Level 6 ≈ 1.2 km x 0.6 km
+        "isea4h":   (ISEA4HGrid,   12),    # Hexagon (Ap4), approx 3.04 km²
+        "rhealpix": (RHEALPixGrid,  9),    # Equal-area squares ≈ 0.22 km²
+        "xyz":      (XYZTileGrid,  13),    # Zoom 13 ≈ 7.57 km² global mean (4.89 km eq. edge)
+        "geohash":  (GeohashGrid,   6),    # Level 6 ≈ 0.48 km² global mean (1.2 km × 0.6 km eq.)
     }
 
 def _instantiate_grids(selected):
