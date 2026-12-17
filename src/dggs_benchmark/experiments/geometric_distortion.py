@@ -22,7 +22,7 @@ class GeometricDistortionExperiment:
     The --seed parameter only controls the shuffle order of those points.
 
     Boundary measurement policy:
-      - Parallel-edged planar grids (Geohash, XYZ Tiles, Web Mercator) are
+      - Parallel-edged grids (Geohash, XYZ Tiles, Web Mercator, ITACaRT) are
         densified in (lon, lat) via segmentize(0.005) so east-west edges
         accurately trace parallels of latitude.
       - rHEALPix uses native projected boundary densification
@@ -37,6 +37,7 @@ class GeometricDistortionExperiment:
         "Geohash",
         "XYZ Tiles (WMTS / Slippy Map)",
         "Web Mercator (EPSG:3857)",
+        "ITACaRT (Equal Area Parallelogram)",
     }
 
     def __init__(self, grids: List[BaseGrid], samples: int = 10_000, seed: int = 42):
@@ -57,10 +58,11 @@ class GeometricDistortionExperiment:
         if grid.name in self.PARALLEL_EDGE_GRIDS:
             # Edges follow parallels of latitude -> planar (lon, lat) densification is exact.
             # Unwrap any antimeridian-straddling planar cell (e.g., 1000 m Web Mercator at +-180 deg)
-            # before segmentizing so edges do not span 360 degrees around the globe.
+            # before segmentizing so edges do not span 360 degrees around the globe. A cell that
+            # spans the whole parallel (an ITACaRT polar cap) does not straddle it and stays as is.
             coords = list(raw_polygon.exterior.coords)
             lons = [c[0] for c in coords]
-            if max(lons) - min(lons) > 180.0:
+            if 180.0 < max(lons) - min(lons) < 360.0:
                 coords = [(lon + 360.0 if lon < 0.0 else lon, y) for lon, y in coords]
                 poly = Polygon(coords)
             else:

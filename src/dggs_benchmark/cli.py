@@ -50,6 +50,7 @@ def _build_registry():
     from dggs_benchmark.grids.utm_grid import UTMGrid
     from dggs_benchmark.grids.xyz_tile_grid import XYZTileGrid
     from dggs_benchmark.grids.geohash_grid import GeohashGrid
+    from dggs_benchmark.grids.itacart_grid import ITACaRTGrid
 
     return {
         "h3":       (H3Grid,        8),    # Mean cell ≈ 0.74 km²
@@ -63,6 +64,7 @@ def _build_registry():
         "rhealpix": (RHEALPixGrid,  9),    # Equal-area squares ≈ 0.22 km²
         "xyz":      (XYZTileGrid,  13),    # Zoom 13 ≈ 7.57 km² global mean (4.89 km eq. edge)
         "geohash":  (GeohashGrid,   6),    # Level 6 ≈ 0.48 km² global mean (1.2 km × 0.6 km eq.)
+        "itacart":  (ITACaRTGrid,   3),    # Equal-area parallelograms, 1 km² (optional backend)
     }
 
 def _instantiate_grids(selected):
@@ -505,7 +507,11 @@ def cmd_list(_args):
     registry = _build_registry()
     print("Available grids (use alias with --grids):\n")
     for alias, (cls, res) in registry.items():
-        instance = cls()
+        try:
+            instance = cls()
+        except RuntimeError as e:
+            print(f"  {alias:<10}  resolution={res:<6}  [unavailable]  {e}")
+            continue
         eq = "equal-area" if instance.is_equal_area else "not equal-area"
         print(f"  {alias:<10}  resolution={res:<6}  [{eq}]  {instance.name}")
 
