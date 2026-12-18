@@ -80,7 +80,7 @@ All resolutions are calibrated to approximately 1 km² nominal cell area at mid-
 
 > **Note on ISEA3H / ISEA4H**: These grids use a custom C++ bridge to DGGRID's internal `dglib` library, compiled as a shared object (`isea3h_bridge.so` / `isea4h_bridge.so`). This provides high-throughput, in-process encoding without subprocess overhead. See [DGGRID Bridge Documentation](https://github.com/gatorlab-geo/dggs-bench/blob/main/docs/isea3h_dglib_bridge.md) for build instructions and architecture details. The pre-built `.so` files are Linux x86_64; rebuild from source on other platforms using the included `build.sh` scripts.
 
-> **Note on ITACaRT**: This grid uses an optional backend, which needs Python ≥ 3.10: `pip install itacart`. Without it, the grid is skipped. In `itacart` 1.2.2, neighbor queries are not reliable within about 20 km of the antimeridian and around the poles; the docstring of `ITACaRTGrid` has the details.
+> **Note on ITACaRT**: This grid uses an optional backend, which needs Python ≥ 3.10: `pip install itacart`. Without it, the grid is skipped. Near the antimeridian and the poles, `itacart` refuses neighbor queries with an exception; the docstring of `ITACaRTGrid` has the details.
 
 ---
 

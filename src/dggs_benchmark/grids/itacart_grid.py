@@ -22,15 +22,18 @@ class ITACaRTGrid(BaseGrid):
     The exceptions to equal area are the last cell of each row, which absorbs
     the strip left at the antimeridian, and one cap at each pole.
 
-    Known limitation (itacart 1.2.2): from resolution 2 on, the neighbor
-    functions are not reliable within about 20 km of the meridian where the
-    rows of a quadrant end, nor around the poles, where that strip covers every
-    longitude. That meridian is the antimeridian, except at the latitudes of
-    Fiji (178 W) and Chukotka (169.5 W), where the eastern quadrants reach past
-    it to keep that land in one piece. In the strip, get_k_ring may raise
-    NonExistentCellError for a valid cell or return a neighbor that is one
-    column off. This is a limit of the library, not of the grid: encoding,
-    boundaries and centers are right there too.
+    Known limitation (itacart 1.3.0), in the neighbor functions: get_k_ring
+    answers in integer arithmetic on the ordinary grid and refuses the cells
+    where that grid stops: the resolution-1 cells at the end of each row, which
+    absorb the strip left at the border of the domain, the polar row, and every
+    cell inside them. A ring that would step into them is refused too. The rows
+    of a quadrant end at the antimeridian, except at the latitudes of Fiji
+    (178 W) and Chukotka (169.5 W), where the eastern quadrants reach past it
+    to keep that land in one piece. A refusal raises DomainError; a few valid
+    cells spelled two columns past the last one, near the poles and at
+    Chukotka, raise NonExistentCellError instead. This is a limit of the
+    library, not of the grid: encoding, boundaries and centers are answered
+    there too.
     """
     def __init__(self):
         if itacart is None:
@@ -83,7 +86,7 @@ class ITACaRTGrid(BaseGrid):
     def get_k_ring(self, cell_id: str, k: int) -> List[str]:
         """
         Returns the cells within k edge steps, without the origin.
-        Not reliable near the antimeridian and the poles: see the class docstring.
+        Refused where the ordinary grid stops: see the class docstring.
         """
         disk = itacart.grid_disk(cell_id, k, metric="manhattan")
         return [c for c in disk if c != cell_id]
@@ -98,4 +101,4 @@ class ITACaRTGrid(BaseGrid):
         """
         Returns the parent cell ID, which is a prefix of the child ID.
         """
-        return itacart.get_parent(cell_id)
+        return itacart.get_parent_atom_cell(cell_id)
